@@ -46,6 +46,19 @@ Rules:
 SQL_GENERATOR_USER_PROMPT = """\
 Task: {task_description}
 
-{prior_context}\
+{prior_context}{error_context}\
 Generate a DuckDB SQL query to accomplish this task.
+"""
+
+ERROR_CORRECTION_PROMPT = """\
+Your previous SQL query failed. Here is the error:
+
+SQL: {failed_sql}
+Error: {error_message}
+
+Please fix the SQL and try again. Common DuckDB issues:
+- Column names are case-sensitive
+- Use single quotes for strings, not double quotes
+- HAVING requires GROUP BY
+- Window functions need OVER clause
 """

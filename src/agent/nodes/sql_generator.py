@@ -8,6 +8,7 @@ from src.agent.parsers import extract_sql, ParseError
 from src.agent.prompts.sql_generator import (
     SQL_GENERATOR_SYSTEM_PROMPT,
     SQL_GENERATOR_USER_PROMPT,
+    ERROR_CORRECTION_PROMPT,
 )
 
 
@@ -25,10 +26,18 @@ def make_sql_generator_node(llm: BaseChatModel):
             if prior_lines:
                 prior_context = "Prior step results:\n" + "\n".join(prior_lines) + "\n\n"
 
+        error_context = ""
+        if state.get("error_message"):
+            error_context = ERROR_CORRECTION_PROMPT.format(
+                failed_sql=state["current_sql"],
+                error_message=state["error_message"],
+            )
+
         system = SQL_GENERATOR_SYSTEM_PROMPT.format(schema_context=state["schema_context"])
         user = SQL_GENERATOR_USER_PROMPT.format(
             task_description=step["description"],
             prior_context=prior_context,
+            error_context=error_context,
         )
 
         response = llm.invoke([SystemMessage(content=system), HumanMessage(content=user)])
