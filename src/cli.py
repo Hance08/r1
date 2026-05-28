@@ -24,6 +24,11 @@ def main():
         default=os.environ.get("HUNT_MODEL", "claude-sonnet-4-20250514"),
         help="Claude model to use (default: claude-sonnet-4-20250514)",
     )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Use local DuckDB execution instead of Docker sandbox",
+    )
     args = parser.parse_args()
 
     if not args.query:
@@ -43,10 +48,13 @@ def main():
         sql_llm=llm,
         analyst_llm=llm,
         data_dir=args.data_dir,
+        use_docker=not args.local,
     )
 
+    mode = "local" if args.local else "Docker sandbox"
     print(f"Analyzing: {args.query}")
     print(f"Data directory: {args.data_dir}")
+    print(f"Execution mode: {mode}")
     print("-" * 60)
 
     initial_state = {
