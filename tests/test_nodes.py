@@ -27,11 +27,10 @@ class TestIntakeNode:
         assert "firewall_logs" in result["schema_context"]
         assert "src_ip" in result["schema_context"]
 
-    def test_creates_single_step_for_mvp(self):
+    def test_does_not_create_steps(self):
         state = _make_state(user_query="find lateral movement")
         result = intake_node(state)
-        assert len(result["steps"]) == 1
-        assert result["steps"][0]["description"] == "find lateral movement"
+        assert "steps" not in result
 
     def test_sets_status_running(self):
         state = _make_state(user_query="test query")

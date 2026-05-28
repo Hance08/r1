@@ -1,5 +1,5 @@
 import pytest
-from src.agent.parsers import extract_sql, ParseError
+from src.agent.parsers import extract_sql, extract_json, ParseError
 
 
 class TestExtractSql:
@@ -44,3 +44,57 @@ class TestExtractSql:
     def test_strips_trailing_semicolon(self):
         text = "```sql\nSELECT * FROM firewall_logs;\n```"
         assert extract_sql(text) == "SELECT * FROM firewall_logs"
+
+
+class TestExtractJson:
+    def test_extract_from_json_code_block(self):
+        text = '```json\n[{"description": "find blocked IPs", "hint": "GROUP BY"}]\n```'
+        result = extract_json(text)
+        assert len(result) == 1
+        assert result[0]["description"] == "find blocked IPs"
+        assert result[0]["hint"] == "GROUP BY"
+
+    def test_extract_from_generic_code_block(self):
+        text = '```\n[{"description": "step one"}]\n```'
+        result = extract_json(text)
+        assert len(result) == 1
+        assert result[0]["description"] == "step one"
+
+    def test_extract_raw_json(self):
+        text = '[{"description": "only step", "hint": ""}]'
+        result = extract_json(text)
+        assert len(result) == 1
+
+    def test_renumbers_steps(self):
+        text = '[{"step": 99, "description": "first"}, {"step": 99, "description": "second"}]'
+        result = extract_json(text)
+        assert result[0]["step"] == 1
+        assert result[1]["step"] == 2
+
+    def test_fills_missing_hint(self):
+        text = '[{"description": "no hint step"}]'
+        result = extract_json(text)
+        assert result[0]["hint"] == ""
+
+    def test_truncates_to_max_5_steps(self):
+        import json
+        steps = [{"description": f"step {i}"} for i in range(8)]
+        text = json.dumps(steps)
+        result = extract_json(text)
+        assert len(result) == 5
+
+    def test_rejects_non_array(self):
+        with pytest.raises(ParseError):
+            extract_json('{"description": "not an array"}')
+
+    def test_rejects_missing_description(self):
+        with pytest.raises(ParseError):
+            extract_json('[{"hint": "no description field"}]')
+
+    def test_rejects_empty_array(self):
+        with pytest.raises(ParseError):
+            extract_json('[]')
+
+    def test_rejects_unparseable(self):
+        with pytest.raises(ParseError):
+            extract_json('This is not JSON at all')
