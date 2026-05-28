@@ -117,6 +117,7 @@ class TestGraphEndToEnd:
             sql_llm=sql_llm,
             analyst_llm=analyst_llm,
             data_dir=str(tmp_path),
+            use_docker=False,
         )
 
         result = graph.invoke({
@@ -142,9 +143,12 @@ class TestGraphEndToEnd:
         csv_path = tmp_path / "logs.csv"
         _write_sample_csv(csv_path)
 
-        sql_llm = FakeListChatModel(
-            responses=["```sql\nSELECT nonexistent FROM firewall_logs\n```"]
-        )
+        sql_llm = FakeListChatModel(responses=[
+            "```sql\nSELECT nonexistent FROM firewall_logs\n```",
+            "```sql\nSELECT nonexistent FROM firewall_logs\n```",
+            "```sql\nSELECT nonexistent FROM firewall_logs\n```",
+            "```sql\nSELECT nonexistent FROM firewall_logs\n```",
+        ])
         analyst_llm = FakeListChatModel(
             responses=["## Threat Analysis Report\n\n**Risk Level:** 🟢 Low\n\n### Summary\nQuery failed.\n\n### Recommended Actions\n- Retry with corrected query."]
         )
@@ -153,6 +157,7 @@ class TestGraphEndToEnd:
             sql_llm=sql_llm,
             analyst_llm=analyst_llm,
             data_dir=str(tmp_path),
+            use_docker=False,
         )
 
         result = graph.invoke({
@@ -170,4 +175,87 @@ class TestGraphEndToEnd:
         })
 
         assert result["status"] == "success"
+        assert all(not sr["success"] for sr in result["step_results"])
+
+
+class TestGraphRetryLoop:
+    def test_retry_on_failure_then_success(self, tmp_path):
+        csv_path = tmp_path / "logs.csv"
+        _write_sample_csv(csv_path)
+
+        # First call returns SQL that will fail, second returns good SQL
+        sql_llm = FakeListChatModel(responses=[
+            "```sql\nSELECT nonexistent_col FROM firewall_logs\n```",
+            "```sql\nSELECT src_ip, COUNT(*) AS cnt FROM firewall_logs GROUP BY src_ip LIMIT 500\n```",
+        ])
+        analyst_llm = FakeListChatModel(responses=[
+            "## Threat Analysis Report\n\n**Risk Level:** 🟢 Low\n\n### Summary\nAnalysis complete."
+        ])
+
+        graph = build_graph(
+            sql_llm=sql_llm,
+            analyst_llm=analyst_llm,
+            data_dir=str(tmp_path),
+            use_docker=False,
+        )
+
+        result = graph.invoke({
+            "user_query": "find blocked IPs",
+            "schema_context": "",
+            "steps": [],
+            "current_step_index": 0,
+            "current_sql": "",
+            "step_results": [],
+            "error_message": "",
+            "retry_count": 0,
+            "max_retries": 3,
+            "report": "",
+            "status": "",
+        })
+
+        assert result["status"] == "success"
+        assert result["retry_count"] >= 1
+        # Should have 2 step results: one failure + one success
+        assert len(result["step_results"]) == 2
         assert result["step_results"][0]["success"] is False
+        assert result["step_results"][1]["success"] is True
+
+    def test_gives_up_after_max_retries(self, tmp_path):
+        csv_path = tmp_path / "logs.csv"
+        _write_sample_csv(csv_path)
+
+        # All SQL attempts will fail
+        sql_llm = FakeListChatModel(responses=[
+            "```sql\nSELECT bad1 FROM firewall_logs\n```",
+            "```sql\nSELECT bad2 FROM firewall_logs\n```",
+            "```sql\nSELECT bad3 FROM firewall_logs\n```",
+            "```sql\nSELECT bad4 FROM firewall_logs\n```",
+        ])
+        analyst_llm = FakeListChatModel(responses=[
+            "## Threat Analysis Report\n\n**Risk Level:** 🟢 Low\n\n### Summary\nAll queries failed."
+        ])
+
+        graph = build_graph(
+            sql_llm=sql_llm,
+            analyst_llm=analyst_llm,
+            data_dir=str(tmp_path),
+            use_docker=False,
+        )
+
+        result = graph.invoke({
+            "user_query": "test max retries",
+            "schema_context": "",
+            "steps": [],
+            "current_step_index": 0,
+            "current_sql": "",
+            "step_results": [],
+            "error_message": "",
+            "retry_count": 0,
+            "max_retries": 3,
+            "report": "",
+            "status": "",
+        })
+
+        assert result["status"] == "success"
+        assert result["retry_count"] >= 3
+        assert all(not sr["success"] for sr in result["step_results"])
