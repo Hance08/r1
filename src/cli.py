@@ -45,6 +45,7 @@ def main():
     llm = ChatAnthropic(model=args.model, api_key=api_key, max_tokens=4096)
 
     graph = build_graph(
+        planner_llm=llm,
         sql_llm=llm,
         analyst_llm=llm,
         data_dir=args.data_dir,

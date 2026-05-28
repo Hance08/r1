@@ -38,3 +38,12 @@ def fake_analyst_llm():
             "## Threat Analysis Report\n\n**Risk Level:** 🟡 Medium\n\n### Summary\nIP 192.168.1.100 attempted connections to 8 distinct internal hosts.\n\n### Findings\n1. Source IP 192.168.1.100 targeted ports 445 and 3389.\n\n### Recommended Actions\n- Isolate 192.168.1.100 for investigation."
         ]
     )
+
+
+@pytest.fixture
+def fake_planner_llm():
+    return FakeListChatModel(
+        responses=[
+            '```json\n[{"description": "find lateral movement", "hint": "GROUP BY src_ip, COUNT(DISTINCT dst_ip)"}]\n```'
+        ]
+    )
