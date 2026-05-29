@@ -18,12 +18,23 @@ router = APIRouter()
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     """Render the dashboard page with query form and history sidebar."""
+    from src.web.log_manager import list_log_files
+
     db_path = request.app.state.db_path
+    data_dir = Path(request.app.state.data_dir)
     runs = list_runs(db_path)
+    log_files = list_log_files(data_dir)
     return request.app.state.templates.TemplateResponse(
         request,
         "index.html",
-        {"runs": runs, "query_templates": TEMPLATES},
+        {
+            "runs": runs,
+            "query_templates": TEMPLATES,
+            "log_files": log_files,
+            "opnsense_configured": request.app.state.opnsense_configured,
+            "upload_message": None,
+            "upload_error": None,
+        },
     )
 
 

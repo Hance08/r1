@@ -1,0 +1,32 @@
+{% if upload_message %}
+<p class="upload-status upload-success">{{ upload_message }}</p>
+{% endif %}
+{% if upload_error %}
+<p class="upload-status upload-error">{{ upload_error }}</p>
+{% endif %}
+
+<form class="upload-form" hx-post="/upload" hx-target="#log-manager" hx-swap="innerHTML" hx-encoding="multipart/form-data">
+  <label class="upload-btn" role="button">
+    📁 選擇檔案
+    <input type="file" name="file" accept=".log,.txt,.csv" onchange="this.form.requestSubmit()" hidden>
+  </label>
+</form>
+
+{% if opnsense_configured %}
+<button class="fetch-btn" hx-post="/fetch-logs" hx-target="#log-manager" hx-swap="innerHTML">
+  🔄 從 OPNsense 拉取
+</button>
+{% endif %}
+
+{% if log_files %}
+<ul class="file-list">
+  {% for f in log_files %}
+  <li>
+    <span class="file-name">{{ f.name }}</span>
+    <span class="file-size">{{ "%.1f"|format(f.size / 1024) }} KB</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-history">尚無資料檔案</p>
+{% endif %}
