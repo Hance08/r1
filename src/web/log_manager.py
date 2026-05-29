@@ -7,7 +7,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.preprocessing.parse_opnsense import CSV_HEADER, SYSLOG_RE, convert_file
+from src.preprocessing.parse_opnsense import CSV_HEADER, convert_file, is_filterlog_line
 
 
 def save_uploaded_file(
@@ -56,7 +56,7 @@ def list_log_files(data_dir: Path) -> list[dict[str, str | int]]:
 
 def _detect_format(first_line: str) -> str:
     """Detect whether a file is syslog or CSV based on the first line."""
-    if SYSLOG_RE.match(first_line):
+    if is_filterlog_line(first_line):
         return "syslog"
     # Check for CSV header keywords
     lower = first_line.lower()

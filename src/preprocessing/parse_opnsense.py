@@ -4,8 +4,14 @@ import csv
 import re
 from pathlib import Path
 
+# Traditional BSD syslog: "Jan  5 12:00:01 fw filterlog[1234]: csv,data,..."
 SYSLOG_RE = re.compile(
     r"^(\w{3})\s+(\d{1,2})\s+(\d{2}:\d{2}:\d{2})\s+(\S+)\s+filterlog\[\d+\]:\s+(.+)$"
+)
+
+# OPNsense WebUI export: "2026-05-29T13:41:05\tInformational\tfilterlog\tcsv,data,..."
+WEBUI_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\s+\S+\s+filterlog\s+(.+)$"
 )
 
 MONTHS = {
@@ -22,29 +28,31 @@ CSV_HEADER = [
 ]
 
 
+def is_filterlog_line(line: str) -> bool:
+    """Check if a line matches any known filterlog format."""
+    line = line.strip()
+    if not line:
+        return False
+    return bool(SYSLOG_RE.match(line) or WEBUI_RE.match(line))
+
+
 def parse_filterlog_line(line: str, year: int = 2024) -> dict | None:
     line = line.strip()
     if not line:
         return None
 
-    m = SYSLOG_RE.match(line)
-    if not m:
+    timestamp, hostname, csv_part = _extract_header(line, year)
+    if csv_part is None:
         return None
 
-    month_str, day, time_str, hostname, csv_part = m.groups()
-    month = MONTHS.get(month_str)
-    if not month:
-        return None
-
-    timestamp = f"{year}-{month}-{int(day):02d}T{time_str}"
     fields = csv_part.split(",")
 
     if len(fields) < 19:
         return None
 
     common = {
-        "timestamp": timestamp,
-        "hostname": hostname,
+        "timestamp": timestamp,  # from _extract_header
+        "hostname": hostname,    # from _extract_header
         "rulenr": _int_or_none(fields[0]),
         "subrulenr": fields[1] or None,
         "anchorname": fields[2] or None,
@@ -73,6 +81,30 @@ def parse_filterlog_line(line: str, year: int = 2024) -> dict | None:
     proto_fields = _parse_protocol_fields(protocol, fields, 20)
 
     return {**common, **ipv4, "src_ip": src_ip, "dst_ip": dst_ip, **proto_fields}
+
+
+def _extract_header(line: str, year: int) -> tuple[str | None, str, str | None]:
+    """Extract timestamp, hostname, and CSV part from a filterlog line.
+
+    Tries BSD syslog format first, then WebUI export format.
+    Returns (timestamp, hostname, csv_part) or (None, "", None) if no match.
+    """
+    # Try BSD syslog: "Jan  5 12:00:01 fw filterlog[1234]: csv..."
+    m = SYSLOG_RE.match(line)
+    if m:
+        month_str, day, time_str, hostname, csv_part = m.groups()
+        month = MONTHS.get(month_str)
+        if month:
+            timestamp = f"{year}-{month}-{int(day):02d}T{time_str}"
+            return timestamp, hostname, csv_part
+
+    # Try WebUI export: "2026-05-29T13:41:05\tInformational\tfilterlog\tcsv..."
+    m = WEBUI_RE.match(line)
+    if m:
+        timestamp, csv_part = m.groups()
+        return timestamp, "", csv_part
+
+    return None, "", None
 
 
 def _parse_protocol_fields(protocol: str, fields: list[str], offset: int) -> dict:
