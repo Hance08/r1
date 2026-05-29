@@ -1,4 +1,4 @@
-<div hx-ext="sse" sse-connect="/stream/{{ run_id }}" hx-swap="innerHTML">
+<div hx-ext="sse" sse-connect="/stream/{{ run_id }}" sse-close="complete" hx-swap="innerHTML">
   <div id="step-progress" sse-swap="steps" hx-swap="innerHTML">
     <p class="planning-indicator">⏳ 規劃分析步驟中...</p>
   </div>

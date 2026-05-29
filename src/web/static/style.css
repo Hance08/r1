@@ -81,12 +81,24 @@
 
 .query-row input {
   flex: 1;
+  min-width: 0;
   margin-bottom: 0;
+  color: #e0e0e0;
+  background-color: #23262d;
+  border: 1px solid #4a4e57;
+}
+
+.query-row input::placeholder {
+  color: #888;
 }
 
 .query-row button {
+  width: auto;
+  flex-shrink: 0;
   white-space: nowrap;
   margin-bottom: 0;
+  padding-left: 2rem;
+  padding-right: 2rem;
 }
 
 /* Step progress */
