@@ -1,0 +1,32 @@
+<div class="history-detail">
+  <h3>{{ run.query }}</h3>
+  <small>{{ run.created_at[:16] | replace("T", " ") }} · {{ run.status }}</small>
+
+  {% if steps %}
+  <div class="step-list">
+    {% for step in steps %}
+    <div class="step-badge step-{{ step.status }}">
+      <span class="step-icon">
+        {% if step.status == "success" %}✅
+        {% elif step.status == "error" %}❌
+        {% else %}○{% endif %}
+      </span>
+      <span class="step-info">
+        <strong>Step {{ step.step }}: {{ step.description }}</strong>
+        {% if step.row_count is defined %}
+        <small>{{ step.row_count }} rows</small>
+        {% endif %}
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if run.report_html %}
+  <article class="report">
+    {{ run.report_html | safe }}
+  </article>
+  {% else %}
+  <p>此查詢無報告資料。</p>
+  {% endif %}
+</div>

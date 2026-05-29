@@ -1,0 +1,25 @@
+<div class="step-list">
+  {% for step in steps %}
+  <div class="step-badge step-{{ step.status }}">
+    <span class="step-icon">
+      {% if step.status == "success" %}✅
+      {% elif step.status == "error" %}❌
+      {% elif step.status == "running" %}⏳
+      {% elif step.status == "retrying" %}🔄
+      {% else %}○{% endif %}
+    </span>
+    <span class="step-info">
+      <strong>Step {{ step.step }}: {{ step.description }}</strong>
+      {% if step.status == "success" %}
+      <small>{{ step.row_count }} rows</small>
+      {% elif step.status == "error" %}
+      <small>{{ step.error[:60] }}{% if step.error|length > 60 %}...{% endif %}</small>
+      {% elif step.status == "running" %}
+      <small>執行 SQL 中...</small>
+      {% elif step.status == "retrying" %}
+      <small>重試中 (第 {{ step.retry_count }} 次)</small>
+      {% endif %}
+    </span>
+  </div>
+  {% endfor %}
+</div>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>🛡 Threat Hunter</h2>
+    </div>
+    <h3>查詢歷史</h3>
+    <div id="history-list">
+      {% for run in runs %}
+      <a class="history-item {% if run.status == 'running' %}history-running{% endif %}"
+         hx-get="/history/{{ run.id }}"
+         hx-target="#results"
+         hx-swap="innerHTML">
+        <strong>{{ run.query[:40] }}{% if run.query|length > 40 %}...{% endif %}</strong>
+        <small>{{ run.created_at[:16] | replace("T", " ") }}</small>
+      </a>
+      {% endfor %}
+      {% if not runs %}
+      <p class="empty-history">尚無查詢紀錄</p>
+      {% endif %}
+    </div>
+  </aside>
+  <main class="main-content">
+    <form hx-post="/analyze" hx-target="#results" hx-swap="innerHTML">
+      <div class="query-row">
+        <input type="text" name="query" placeholder="輸入威脅獵捕查詢..." required autofocus>
+        <button type="submit">分析</button>
+      </div>
+    </form>
+    <div id="results"></div>
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,168 @@
+/* Dashboard layout */
+.dashboard {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.sidebar {
+  background: var(--pico-card-background-color);
+  border-right: 1px solid var(--pico-muted-border-color);
+  padding: 1rem;
+  overflow-y: auto;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.sidebar h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.3rem;
+}
+
+.sidebar h3 {
+  font-size: 0.9rem;
+  color: var(--pico-muted-color);
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.history-item {
+  display: block;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.3rem;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--pico-color);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.history-item:hover {
+  background: var(--pico-primary-focus);
+  border-left-color: var(--pico-primary);
+}
+
+.history-item strong {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.15rem;
+}
+
+.history-item small {
+  color: var(--pico-muted-color);
+  font-size: 0.75rem;
+}
+
+.history-running {
+  border-left-color: var(--pico-primary);
+  opacity: 0.7;
+}
+
+.empty-history {
+  color: var(--pico-muted-color);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+/* Main content */
+.main-content {
+  padding: 2rem;
+  max-width: 900px;
+}
+
+/* Query input row */
+.query-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.query-row input {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.query-row button {
+  white-space: nowrap;
+  margin-bottom: 0;
+}
+
+/* Step progress */
+.step-list {
+  margin-bottom: 1.5rem;
+}
+
+.step-badge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 0.3rem;
+  border-radius: 6px;
+  border-left: 3px solid var(--pico-muted-border-color);
+}
+
+.step-badge.step-success {
+  border-left-color: #4ade80;
+  background: rgba(74, 222, 128, 0.05);
+}
+
+.step-badge.step-error {
+  border-left-color: #f87171;
+  background: rgba(248, 113, 113, 0.05);
+}
+
+.step-badge.step-running {
+  border-left-color: var(--pico-primary);
+  background: rgba(96, 165, 250, 0.05);
+}
+
+.step-badge.step-retrying {
+  border-left-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.05);
+}
+
+.step-icon {
+  flex-shrink: 0;
+  width: 1.5rem;
+  text-align: center;
+}
+
+.step-info {
+  flex: 1;
+}
+
+.step-info strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.step-info small {
+  color: var(--pico-muted-color);
+  font-size: 0.8rem;
+}
+
+/* Report */
+.report {
+  margin-top: 1rem;
+}
+
+.planning-indicator {
+  color: var(--pico-muted-color);
+  font-style: italic;
+}
+
+/* Responsive: collapse sidebar on small screens */
+@media (max-width: 768px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--pico-muted-border-color);
+  }
+}
