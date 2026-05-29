@@ -1,7 +1,7 @@
 import sqlite3
 from pathlib import Path
 
-from src.web.history import init_db, create_run, finish_run, get_run, list_runs, find_cached_run
+from src.web.history import init_db, create_run, finish_run, get_run, list_runs, find_cached_run, purge_runs
 
 
 class TestInitDb:
@@ -138,3 +138,29 @@ class TestFindCachedRun:
         finish_run(db_path, "run-new", "success", "[]", "[]", "<p>New</p>")
         cached = find_cached_run(db_path, "find blocked IPs")
         assert cached["id"] == "run-new"
+
+
+class TestPurgeRuns:
+    def test_deletes_runs_before_date(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        import sqlite3
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                "INSERT INTO runs (id, query, status, created_at) VALUES (?, ?, ?, ?)",
+                ("old-run", "old query", "success", "2026-01-01T00:00:00"),
+            )
+            conn.execute(
+                "INSERT INTO runs (id, query, status, created_at) VALUES (?, ?, ?, ?)",
+                ("new-run", "new query", "success", "2026-06-01T00:00:00"),
+            )
+        deleted = purge_runs(db_path, "2026-05-01T00:00:00")
+        assert deleted == 1
+        assert get_run(db_path, "old-run") is None
+        assert get_run(db_path, "new-run") is not None
+
+    def test_returns_zero_when_nothing_to_purge(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        deleted = purge_runs(db_path, "2020-01-01T00:00:00")
+        assert deleted == 0

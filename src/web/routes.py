@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
-from src.web.history import create_run, find_cached_run, get_run, list_runs
+from src.web.history import create_run, find_cached_run, get_run, list_runs, purge_runs
 from src.web.template_library import TEMPLATES
 from src.web.sse import cancel_run
 
@@ -77,3 +77,18 @@ async def cancel(request: Request, run_id: str):
     """Cancel a running analysis."""
     cancel_run(run_id)
     return HTMLResponse('<p class="cancel-notice">⏹ 查詢已取消</p>')
+
+
+@router.post("/purge", response_class=HTMLResponse)
+async def purge(request: Request):
+    """Purge query history older than 30 days and return updated sidebar."""
+    from datetime import datetime, timezone, timedelta
+    db_path = request.app.state.db_path
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    purge_runs(db_path, cutoff)
+    runs = list_runs(db_path)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "partials/history_sidebar.html",
+        {"runs": runs},
+    )

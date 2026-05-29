@@ -79,3 +79,12 @@ def list_runs(db_path: str, limit: int = 50) -> list[dict]:
             "SELECT * FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def purge_runs(db_path: str, before_date: str) -> int:
+    """Delete runs created before the given ISO date string. Returns count of deleted rows."""
+    with sqlite3.connect(db_path) as conn:
+        cursor = conn.execute(
+            "DELETE FROM runs WHERE created_at < ?", (before_date,)
+        )
+        return cursor.rowcount

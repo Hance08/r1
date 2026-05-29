@@ -123,3 +123,21 @@ class TestCancelRoute:
     def test_cancel_nonexistent_run_still_200(self, client):
         response = client.post("/cancel/nonexistent")
         assert response.status_code == 200
+
+
+class TestPurgeRoute:
+    def test_purge_returns_updated_sidebar(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        import sqlite3
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                "INSERT INTO runs (id, query, status, created_at) VALUES (?, ?, ?, ?)",
+                ("old-run", "old query", "success", "2020-01-01T00:00:00"),
+            )
+        create_run(db_path, "recent-run", "recent query")
+
+        client = TestClient(app)
+        response = client.post("/purge")
+        assert response.status_code == 200
+        assert "old query" not in response.text
+        assert "recent query" in response.text

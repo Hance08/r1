@@ -39,7 +39,24 @@ def main():
         action="store_true",
         help="Use local DuckDB execution instead of Docker sandbox",
     )
+    parser.add_argument(
+        "--purge-days",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Purge query history older than N days, then exit",
+    )
     args = parser.parse_args()
+
+    if args.purge_days is not None:
+        from datetime import datetime, timezone, timedelta
+        from src.web.history import init_db, purge_runs
+        db_path = args.db
+        init_db(db_path)
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=args.purge_days)).isoformat()
+        deleted = purge_runs(db_path, cutoff)
+        print(f"Purged {deleted} runs older than {args.purge_days} days")
+        sys.exit(0)
 
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
