@@ -29,9 +29,9 @@
     <label class="file-check-label">
       <input type="checkbox" name="selected_files" value="{{ f.name }}"
              form="analyze-form" checked class="file-check">
-      <span class="file-name">{{ f.name }}</span>
+      <span class="file-name" title="{{ f.name }}">{{ f.display_name }}</span>
     </label>
-    <span class="file-size">{{ "%.1f"|format(f.size / 1024) }} KB</span>
+    <span class="file-size">{{ f.display_size }}</span>
   </li>
   {% endfor %}
 </ul>

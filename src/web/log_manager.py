@@ -46,7 +46,7 @@ def save_uploaded_file(
     return {"filename": out_name, "rows": rows, "format": fmt}
 
 
-def list_log_files(data_dir: Path) -> list[dict[str, str | int]]:
+def list_log_files(data_dir: Path) -> list[dict]:
     """List CSV files in data_dir, sorted newest first."""
     data_dir = Path(data_dir)
     files = []
@@ -58,7 +58,35 @@ def list_log_files(data_dir: Path) -> list[dict[str, str | int]]:
             "mtime": st.st_mtime,
         })
     files.sort(key=lambda f: f["mtime"], reverse=True)
-    return [{"name": f["name"], "size": f["size"]} for f in files]
+    return [
+        {
+            "name": f["name"],
+            "size": f["size"],
+            "display_name": _shorten_filename(f["name"]),
+            "display_size": _format_size(f["size"]),
+        }
+        for f in files
+    ]
+
+
+def _shorten_filename(name: str, max_len: int = 20) -> str:
+    """Shorten a filename for display, keeping extension."""
+    if len(name) <= max_len:
+        return name
+    stem, _, ext = name.rpartition(".")
+    avail = max_len - len(ext) - 2  # 2 for ".."
+    return f"{stem[:avail]}..{ext}"
+
+
+def _format_size(size_bytes: int) -> str:
+    """Format file size with appropriate unit."""
+    if size_bytes >= 1024 * 1024 * 1024:
+        return f"{size_bytes / (1024**3):.1f} GB"
+    if size_bytes >= 1024 * 1024:
+        return f"{size_bytes / (1024**2):.1f} MB"
+    if size_bytes >= 1024:
+        return f"{size_bytes / 1024:.1f} KB"
+    return f"{size_bytes} B"
 
 
 def _detect_format(first_line: str) -> str:
