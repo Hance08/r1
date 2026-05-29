@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-import tempfile
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,18 +11,25 @@ from src.preprocessing.parse_opnsense import CSV_HEADER, convert_file, is_filter
 
 
 def save_uploaded_file(
-    data_dir: Path, filename: str, content: bytes
+    data_dir: Path, filename: str, file_path: Path
 ) -> dict[str, str | int]:
     """Detect format, process, and save an uploaded log file.
 
+    file_path: Path to the uploaded file already saved on disk.
     Returns dict with keys: filename, rows, format.
     Raises ValueError for empty or unrecognised files.
     """
-    if not content or not content.strip():
+    file_path = Path(file_path)
+    if not file_path.exists() or file_path.stat().st_size == 0:
         raise ValueError("檔案為空")
 
-    text = content.decode("utf-8", errors="replace")
-    first_line = text.split("\n", 1)[0].strip()
+    # Read only the first line for format detection (constant memory)
+    with open(file_path, errors="replace") as f:
+        first_line = f.readline().strip()
+
+    if not first_line:
+        raise ValueError("檔案為空")
+
     fmt = _detect_format(first_line)
 
     ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
@@ -30,9 +37,9 @@ def save_uploaded_file(
     out_path = data_dir / out_name
 
     if fmt == "syslog":
-        rows = _save_syslog(text, out_path)
+        rows = _save_syslog(file_path, out_path)
     elif fmt == "csv":
-        rows = _save_csv(text, out_path)
+        rows = _save_csv(file_path, out_path)
     else:
         raise ValueError("無法辨識檔案格式，請上傳 OPNsense syslog 或 CSV 檔案")
 
@@ -65,26 +72,21 @@ def _detect_format(first_line: str) -> str:
     return "unknown"
 
 
-def _save_syslog(text: str, out_path: Path) -> int:
-    """Parse syslog text via convert_file and save as CSV."""
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".log", delete=False) as tmp:
-        tmp.write(text)
-        tmp_path = Path(tmp.name)
-    try:
-        year = datetime.now(timezone.utc).year
-        rows = convert_file(tmp_path, out_path, year=year)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+def _save_syslog(file_path: Path, out_path: Path) -> int:
+    """Parse syslog file via convert_file and save as CSV (streaming, constant memory)."""
+    year = datetime.now(timezone.utc).year
+    rows = convert_file(file_path, out_path, year=year)
     if rows == 0:
         raise ValueError("無法辨識檔案格式，請上傳 OPNsense syslog 或 CSV 檔案")
     return rows
 
 
-def _save_csv(text: str, out_path: Path) -> int:
-    """Validate and save a CSV file, counting data rows."""
-    lines = text.strip().split("\n")
-    out_path.write_text(text.strip() + "\n")
-    return max(len(lines) - 1, 0)  # subtract header row
+def _save_csv(file_path: Path, out_path: Path) -> int:
+    """Copy CSV file and count data rows (streaming, constant memory)."""
+    shutil.copy2(file_path, out_path)
+    with open(out_path) as f:
+        row_count = sum(1 for _ in f) - 1  # subtract header
+    return max(row_count, 0)
 
 
 # Field mapping: OPNsense API field name → CSV column name

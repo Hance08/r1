@@ -121,17 +121,27 @@ async def purge(request: Request):
 @router.post("/upload", response_class=HTMLResponse)
 async def upload_log(request: Request, file: UploadFile = File(...)):
     """Handle log file upload, process, and return updated log manager partial."""
+    import tempfile
     from src.web.log_manager import save_uploaded_file, list_log_files
 
     data_dir = Path(request.app.state.data_dir)
+    tmp_path = None
     try:
-        content = await file.read()
-        result = save_uploaded_file(data_dir, file.filename or "upload", content)
+        # Stream upload to temp file (constant memory, ~1MB chunks)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".upload") as tmp:
+            tmp_path = Path(tmp.name)
+            while chunk := await file.read(1024 * 1024):
+                tmp.write(chunk)
+
+        result = save_uploaded_file(data_dir, file.filename or "upload", tmp_path)
         message = f"✅ 已載入 {result['rows']} 筆記錄（{result['format']}）"
         error = None
     except ValueError as e:
         message = None
         error = f"❌ 錯誤：{e}"
+    finally:
+        if tmp_path:
+            tmp_path.unlink(missing_ok=True)
 
     files = list_log_files(data_dir)
     return request.app.state.templates.TemplateResponse(

@@ -31,37 +31,44 @@ SAMPLE_CSV_CONTENT = (
 
 
 class TestSaveUploadedFile:
-    def test_syslog_format_detected_and_converted(self, data_dir):
-        content = SAMPLE_SYSLOG.encode("utf-8")
-        result = save_uploaded_file(data_dir, "firewall.log", content)
+    def _write_tmp(self, tmp_path, name, content):
+        """Helper: write content to a temp file and return its path."""
+        p = tmp_path / name
+        p.write_bytes(content if isinstance(content, bytes) else content.encode())
+        return p
+
+    def test_syslog_format_detected_and_converted(self, data_dir, tmp_path):
+        fp = self._write_tmp(tmp_path, "fw.log", SAMPLE_SYSLOG)
+        result = save_uploaded_file(data_dir, "firewall.log", fp)
         assert result["format"] == "syslog"
         assert result["rows"] >= 1
         assert (data_dir / result["filename"]).exists()
 
-    def test_csv_format_detected_and_copied(self, data_dir):
-        content = SAMPLE_CSV_CONTENT.encode("utf-8")
-        result = save_uploaded_file(data_dir, "firewall.csv", content)
+    def test_csv_format_detected_and_copied(self, data_dir, tmp_path):
+        fp = self._write_tmp(tmp_path, "fw.csv", SAMPLE_CSV_CONTENT)
+        result = save_uploaded_file(data_dir, "firewall.csv", fp)
         assert result["format"] == "csv"
         assert result["rows"] >= 1
         assert (data_dir / result["filename"]).exists()
 
-    def test_csv_output_has_correct_header(self, data_dir):
-        content = SAMPLE_SYSLOG.encode("utf-8")
-        result = save_uploaded_file(data_dir, "firewall.log", content)
+    def test_csv_output_has_correct_header(self, data_dir, tmp_path):
+        fp = self._write_tmp(tmp_path, "fw.log", SAMPLE_SYSLOG)
+        result = save_uploaded_file(data_dir, "firewall.log", fp)
         out_path = data_dir / result["filename"]
         with open(out_path) as f:
             reader = csv.reader(f)
             header = next(reader)
         assert header == CSV_HEADER
 
-    def test_unknown_format_raises_error(self, data_dir):
-        content = b"this is not a valid log format\nrandom text\n"
+    def test_unknown_format_raises_error(self, data_dir, tmp_path):
+        fp = self._write_tmp(tmp_path, "junk.txt", b"this is not a valid log format\nrandom text\n")
         with pytest.raises(ValueError, match="無法辨識"):
-            save_uploaded_file(data_dir, "garbage.txt", content)
+            save_uploaded_file(data_dir, "garbage.txt", fp)
 
-    def test_empty_file_raises_error(self, data_dir):
+    def test_empty_file_raises_error(self, data_dir, tmp_path):
+        fp = self._write_tmp(tmp_path, "empty.log", b"")
         with pytest.raises(ValueError, match="檔案為空"):
-            save_uploaded_file(data_dir, "empty.log", b"")
+            save_uploaded_file(data_dir, "empty.log", fp)
 
 
 class TestListLogFiles:
@@ -155,9 +162,10 @@ class TestSaveApiLogs:
 
 
 class TestIntegration:
-    def test_uploaded_file_appears_in_list(self, data_dir):
-        content = SAMPLE_SYSLOG.encode("utf-8")
-        result = save_uploaded_file(data_dir, "firewall.log", content)
+    def test_uploaded_file_appears_in_list(self, data_dir, tmp_path):
+        fp = tmp_path / "fw.log"
+        fp.write_text(SAMPLE_SYSLOG)
+        result = save_uploaded_file(data_dir, "firewall.log", fp)
         files = list_log_files(data_dir)
         assert any(f["name"] == result["filename"] for f in files)
 
@@ -166,11 +174,12 @@ class TestIntegration:
         files = list_log_files(data_dir)
         assert any(f["name"] == result["filename"] for f in files)
 
-    def test_multiple_uploads_all_listed(self, data_dir):
+    def test_multiple_uploads_all_listed(self, data_dir, tmp_path):
         import time
         for i in range(3):
-            content = SAMPLE_SYSLOG.encode("utf-8")
-            save_uploaded_file(data_dir, f"fw{i}.log", content)
+            fp = tmp_path / f"fw{i}.log"
+            fp.write_text(SAMPLE_SYSLOG)
+            save_uploaded_file(data_dir, f"fw{i}.log", fp)
             time.sleep(1.1)  # ensure different timestamps
         files = list_log_files(data_dir)
         assert len(files) == 3
