@@ -87,3 +87,28 @@ class TestGetHistory:
     def test_returns_404_for_missing_run(self, client):
         response = client.get("/history/nonexistent")
         assert response.status_code == 404
+
+
+class TestAnalyzeCaching:
+    def test_cache_hit_returns_history_detail(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        create_run(db_path, "run-cached", "find port scans")
+        finish_run(
+            db_path, "run-cached", "success",
+            json.dumps([{"step": 1, "description": "scan", "status": "success", "row_count": 3}]),
+            "[]",
+            "<h2>Cached Report</h2>",
+        )
+
+        client = TestClient(app)
+        response = client.post("/analyze", data={"query": "find port scans"})
+        assert response.status_code == 200
+        assert "Cached Report" in response.text
+        assert "來自快取" in response.text
+        assert "sse-connect" not in response.text
+
+    def test_cache_miss_returns_sse_connect(self, app):
+        client = TestClient(app)
+        response = client.post("/analyze", data={"query": "brand new query"})
+        assert response.status_code == 200
+        assert "sse-connect" in response.text

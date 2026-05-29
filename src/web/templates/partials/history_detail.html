@@ -1,6 +1,9 @@
 <div class="history-detail">
   <h3>{{ run.query }}</h3>
   <small>{{ run.created_at[:16] | replace("T", " ") }} · {{ run.status }}</small>
+  {% if cached %}
+  <span class="cache-badge">📋 來自快取</span>
+  {% endif %}
 
   {% if steps %}
   <div class="step-list">

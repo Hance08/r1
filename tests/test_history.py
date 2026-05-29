@@ -1,7 +1,7 @@
 import sqlite3
 from pathlib import Path
 
-from src.web.history import init_db, create_run, finish_run, get_run, list_runs
+from src.web.history import init_db, create_run, finish_run, get_run, list_runs, find_cached_run
 
 
 class TestInitDb:
@@ -97,3 +97,44 @@ class TestListRuns:
         db_path = str(tmp_path / "test.db")
         init_db(db_path)
         assert list_runs(db_path) == []
+
+
+class TestFindCachedRun:
+    def test_returns_none_when_no_match(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        assert find_cached_run(db_path, "nonexistent query") is None
+
+    def test_returns_successful_run_for_exact_match(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        create_run(db_path, "run-1", "find blocked IPs")
+        finish_run(db_path, "run-1", "success", '[{"step": 1}]', "[]", "<p>Report</p>")
+
+        cached = find_cached_run(db_path, "find blocked IPs")
+        assert cached is not None
+        assert cached["id"] == "run-1"
+        assert cached["status"] == "success"
+
+    def test_ignores_failed_runs(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        create_run(db_path, "run-1", "find blocked IPs")
+        finish_run(db_path, "run-1", "failed", "[]", "[]", "")
+        assert find_cached_run(db_path, "find blocked IPs") is None
+
+    def test_ignores_running_runs(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        create_run(db_path, "run-1", "find blocked IPs")
+        assert find_cached_run(db_path, "find blocked IPs") is None
+
+    def test_returns_most_recent_match(self, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        init_db(db_path)
+        create_run(db_path, "run-old", "find blocked IPs")
+        finish_run(db_path, "run-old", "success", "[]", "[]", "<p>Old</p>")
+        create_run(db_path, "run-new", "find blocked IPs")
+        finish_run(db_path, "run-new", "success", "[]", "[]", "<p>New</p>")
+        cached = find_cached_run(db_path, "find blocked IPs")
+        assert cached["id"] == "run-new"

@@ -59,6 +59,18 @@ def get_run(db_path: str, run_id: str) -> dict | None:
         return dict(row) if row else None
 
 
+def find_cached_run(db_path: str, query: str) -> dict | None:
+    """Find the most recent successful run matching the exact query string."""
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM runs WHERE query = ? AND status = 'success' "
+            "ORDER BY created_at DESC LIMIT 1",
+            (query,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
 def list_runs(db_path: str, limit: int = 50) -> list[dict]:
     """List recent runs, newest first."""
     with sqlite3.connect(db_path) as conn:

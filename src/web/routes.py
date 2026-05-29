@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
-from src.web.history import create_run, get_run, list_runs
+from src.web.history import create_run, find_cached_run, get_run, list_runs
 from src.web.template_library import TEMPLATES
 
 router = APIRouter()
@@ -26,12 +26,24 @@ async def index(request: Request):
 
 @router.post("/analyze", response_class=HTMLResponse)
 async def analyze(request: Request, query: str = Form(...)):
-    """Create a new analysis run and return SSE connection partial."""
+    """Create a new analysis run and return SSE connection partial, or cached result."""
     query = query.strip()
     if not query:
         raise HTTPException(status_code=400, detail="Query cannot be empty")
 
     db_path = request.app.state.db_path
+
+    # Check cache — return previous result if exact match exists
+    cached = find_cached_run(db_path, query)
+    if cached:
+        import json
+        steps = json.loads(cached["steps_json"]) if cached["steps_json"] else []
+        return request.app.state.templates.TemplateResponse(
+            request,
+            "partials/history_detail.html",
+            {"run": cached, "steps": steps, "cached": True},
+        )
+
     run_id = str(uuid.uuid4())
     create_run(db_path, run_id, query)
 
