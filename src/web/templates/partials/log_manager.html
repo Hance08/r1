@@ -5,12 +5,16 @@
 <p class="upload-status upload-error">{{ upload_error }}</p>
 {% endif %}
 
-<form class="upload-form" hx-post="/upload" hx-target="#log-manager" hx-swap="innerHTML" hx-encoding="multipart/form-data">
+<form class="upload-form" hx-post="/upload" hx-target="#log-manager" hx-swap="innerHTML" hx-encoding="multipart/form-data"
+      hx-indicator="#upload-spinner">
   <label class="upload-btn" role="button">
     📁 選擇檔案
     <input type="file" name="file" accept=".log,.txt,.csv" onchange="this.form.requestSubmit()" hidden>
   </label>
 </form>
+<div id="upload-spinner" class="htmx-indicator upload-loading">
+  ⏳ 上傳處理中，大檔案可能需要數分鐘...
+</div>
 
 {% if opnsense_configured %}
 <button class="fetch-btn" hx-post="/fetch-logs" hx-target="#log-manager" hx-swap="innerHTML">
