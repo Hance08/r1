@@ -32,6 +32,10 @@ def create_app(
     app.state.use_docker = use_docker
     app.state.llm = llm
 
+    # Check OPNsense configuration
+    from src.web.opnsense_client import from_env as opnsense_from_env
+    app.state.opnsense_configured = opnsense_from_env() is not None
+
     # Initialize database
     init_db(db_path)
 

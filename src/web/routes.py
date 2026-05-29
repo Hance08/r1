@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import uuid
 
-from fastapi import APIRouter, Request, Form, HTTPException
+from pathlib import Path
+
+from fastapi import APIRouter, Request, Form, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 
 from src.web.history import create_run, delete_run, find_cached_run, get_run, list_runs, purge_runs
@@ -102,4 +104,76 @@ async def purge(request: Request):
         request,
         "partials/history_sidebar.html",
         {"runs": runs},
+    )
+
+
+@router.post("/upload", response_class=HTMLResponse)
+async def upload_log(request: Request, file: UploadFile = File(...)):
+    """Handle log file upload, process, and return updated log manager partial."""
+    from src.web.log_manager import save_uploaded_file, list_log_files
+
+    data_dir = Path(request.app.state.data_dir)
+    try:
+        content = await file.read()
+        result = save_uploaded_file(data_dir, file.filename or "upload", content)
+        message = f"✅ 已載入 {result['rows']} 筆記錄（{result['format']}）"
+        error = None
+    except ValueError as e:
+        message = None
+        error = f"❌ 錯誤：{e}"
+
+    files = list_log_files(data_dir)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "partials/log_manager.html",
+        {
+            "log_files": files,
+            "upload_message": message,
+            "upload_error": error,
+            "opnsense_configured": request.app.state.opnsense_configured,
+        },
+    )
+
+
+@router.post("/fetch-logs", response_class=HTMLResponse)
+async def fetch_logs(request: Request):
+    """Fetch logs from OPNsense API and return updated log manager partial."""
+    from src.web.log_manager import save_api_logs, list_log_files
+    from src.web.opnsense_client import from_env as opnsense_from_env
+
+    data_dir = Path(request.app.state.data_dir)
+
+    client = opnsense_from_env()
+    if client is None:
+        files = list_log_files(data_dir)
+        return request.app.state.templates.TemplateResponse(
+            request,
+            "partials/log_manager.html",
+            {
+                "log_files": files,
+                "upload_message": None,
+                "upload_error": "⚠️ OPNsense API 尚未設定，請設定環境變數 OPNSENSE_URL, OPNSENSE_API_KEY, OPNSENSE_API_SECRET",
+                "opnsense_configured": False,
+            },
+        )
+
+    try:
+        rows = client.fetch_filterlog()
+        result = save_api_logs(data_dir, rows)
+        message = f"✅ 已從 OPNsense 載入 {result['rows']} 筆記錄"
+        error = None
+    except (ConnectionError, PermissionError, TimeoutError, ValueError) as e:
+        message = None
+        error = f"❌ {e}"
+
+    files = list_log_files(data_dir)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "partials/log_manager.html",
+        {
+            "log_files": files,
+            "upload_message": message,
+            "upload_error": error,
+            "opnsense_configured": request.app.state.opnsense_configured,
+        },
     )

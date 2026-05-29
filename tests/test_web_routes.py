@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from src.web.app import create_app
 from src.web.history import init_db, create_run, finish_run
+from src.preprocessing.parse_opnsense import CSV_HEADER
 
 
 @pytest.fixture
@@ -150,3 +151,62 @@ class TestPurgeRoute:
         assert "query one" not in response.text
         assert "query two" not in response.text
         assert "尚無查詢紀錄" in response.text
+
+
+class TestUploadRoute:
+    def test_upload_syslog_file(self, client, tmp_path):
+        syslog_content = (
+            "Jan  5 12:00:01 fw filterlog[1234]: "
+            "6,,,1000000103,igb0,match,block,in,4,0x0,,64,12345,0,DF,6,tcp,60,"
+            "192.168.1.100,10.0.0.1,54321,443,0,S,12345,,65535,,\n"
+        )
+        response = client.post(
+            "/upload",
+            files={"file": ("firewall.log", syslog_content.encode(), "text/plain")},
+        )
+        assert response.status_code == 200
+        assert "已載入" in response.text
+
+    def test_upload_csv_file(self, client, tmp_path):
+        csv_content = ",".join(CSV_HEADER) + "\n" + ",".join(["v"] * len(CSV_HEADER)) + "\n"
+        response = client.post(
+            "/upload",
+            files={"file": ("firewall.csv", csv_content.encode(), "text/csv")},
+        )
+        assert response.status_code == 200
+        assert "已載入" in response.text
+
+    def test_upload_invalid_file(self, client):
+        response = client.post(
+            "/upload",
+            files={"file": ("garbage.txt", b"random nonsense\nmore junk\n", "text/plain")},
+        )
+        assert response.status_code == 200
+        assert "錯誤" in response.text or "無法辨識" in response.text
+
+    def test_upload_empty_file(self, client):
+        response = client.post(
+            "/upload",
+            files={"file": ("empty.log", b"", "text/plain")},
+        )
+        assert response.status_code == 200
+        assert "錯誤" in response.text or "為空" in response.text
+
+    def test_upload_returns_updated_file_list(self, client, tmp_path):
+        syslog_content = (
+            "Jan  5 12:00:01 fw filterlog[1234]: "
+            "6,,,1000000103,igb0,match,block,in,4,0x0,,64,12345,0,DF,6,tcp,60,"
+            "192.168.1.100,10.0.0.1,54321,443,0,S,12345,,65535,,\n"
+        )
+        response = client.post(
+            "/upload",
+            files={"file": ("firewall.log", syslog_content.encode(), "text/plain")},
+        )
+        assert "uploaded_" in response.text
+
+
+class TestFetchLogsRoute:
+    def test_fetch_not_configured(self, client):
+        response = client.post("/fetch-logs")
+        assert response.status_code == 200
+        assert "未設定" in response.text or "尚未設定" in response.text
