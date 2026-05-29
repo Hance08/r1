@@ -81,6 +81,13 @@ def list_runs(db_path: str, limit: int = 50) -> list[dict]:
         return [dict(row) for row in rows]
 
 
+def delete_run(db_path: str, run_id: str) -> bool:
+    """Delete a single run by ID. Returns True if a row was deleted."""
+    with sqlite3.connect(db_path) as conn:
+        cursor = conn.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+        return cursor.rowcount > 0
+
+
 def purge_runs(db_path: str, before_date: str) -> int:
     """Delete runs created before the given ISO date string. Returns count of deleted rows."""
     with sqlite3.connect(db_path) as conn:

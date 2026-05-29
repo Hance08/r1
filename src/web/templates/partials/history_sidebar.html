@@ -1,11 +1,15 @@
 {% for run in runs %}
-<a class="history-item {% if run.status == 'running' %}history-running{% endif %}"
-   hx-get="/history/{{ run.id }}"
-   hx-target="#results"
-   hx-swap="innerHTML">
-  <strong>{{ run.query[:40] }}{% if run.query|length > 40 %}...{% endif %}</strong>
-  <small>{{ run.created_at[:16] | replace("T", " ") }}</small>
-</a>
+<div class="history-item-row">
+  <a class="history-item {% if run.status == 'running' %}history-running{% endif %}"
+     hx-get="/history/{{ run.id }}"
+     hx-target="#results"
+     hx-swap="innerHTML">
+    <strong>{{ run.query[:40] }}{% if run.query|length > 40 %}...{% endif %}</strong>
+    <small>{{ run.created_at[:16] | replace("T", " ") }}</small>
+  </a>
+  <button class="delete-btn" hx-post="/delete/{{ run.id }}" hx-target="#history-list" hx-swap="innerHTML"
+          title="刪除此紀錄">&times;</button>
+</div>
 {% endfor %}
 {% if not runs %}
 <p class="empty-history">尚無查詢紀錄</p>

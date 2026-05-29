@@ -28,10 +28,40 @@
   margin-bottom: 0.5rem;
 }
 
+.history-item-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.3rem;
+}
+
+.history-item-row .delete-btn {
+  flex-shrink: 0;
+  width: auto;
+  padding: 0.2rem 0.4rem;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1;
+  background: transparent;
+  border: none;
+  color: var(--pico-muted-color);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.history-item-row:hover .delete-btn {
+  opacity: 1;
+}
+
+.history-item-row .delete-btn:hover {
+  color: #f87171;
+}
+
 .history-item {
   display: block;
+  flex: 1;
+  min-width: 0;
   padding: 0.6rem 0.8rem;
-  margin-bottom: 0.3rem;
   border-radius: 6px;
   text-decoration: none;
   color: var(--pico-color);

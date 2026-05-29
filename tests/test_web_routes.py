@@ -125,19 +125,28 @@ class TestCancelRoute:
         assert response.status_code == 200
 
 
-class TestPurgeRoute:
-    def test_purge_returns_updated_sidebar(self, app, tmp_path):
+class TestDeleteRoute:
+    def test_delete_single_run(self, app, tmp_path):
         db_path = str(tmp_path / "test.db")
-        import sqlite3
-        with sqlite3.connect(db_path) as conn:
-            conn.execute(
-                "INSERT INTO runs (id, query, status, created_at) VALUES (?, ?, ?, ?)",
-                ("old-run", "old query", "success", "2020-01-01T00:00:00"),
-            )
-        create_run(db_path, "recent-run", "recent query")
+        create_run(db_path, "run-to-delete", "delete me")
+        create_run(db_path, "run-to-keep", "keep me")
+
+        client = TestClient(app)
+        response = client.post("/delete/run-to-delete")
+        assert response.status_code == 200
+        assert "delete me" not in response.text
+        assert "keep me" in response.text
+
+
+class TestPurgeRoute:
+    def test_purge_clears_all_history(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        create_run(db_path, "run-1", "query one")
+        create_run(db_path, "run-2", "query two")
 
         client = TestClient(app)
         response = client.post("/purge")
         assert response.status_code == 200
-        assert "old query" not in response.text
-        assert "recent query" in response.text
+        assert "query one" not in response.text
+        assert "query two" not in response.text
+        assert "尚無查詢紀錄" in response.text
