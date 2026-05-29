@@ -105,20 +105,27 @@
 /* Query input row */
 .query-row {
   display: flex;
+  align-items: flex-start;
   gap: 0.5rem;
   margin-bottom: 1.5rem;
 }
 
-.query-row input {
+.query-row textarea {
   flex: 1;
   min-width: 0;
   margin-bottom: 0;
   color: #e0e0e0;
   background-color: #23262d;
   border: 1px solid #4a4e57;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.5;
+  padding: 0.5rem 0.75rem;
+  font-family: inherit;
+  font-size: inherit;
 }
 
-.query-row input::placeholder {
+.query-row textarea::placeholder {
   color: #888;
 }
 
