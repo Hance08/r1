@@ -26,6 +26,9 @@ def create_app(
     app.state.templates = Jinja2Templates(directory=str(_BASE_DIR / "templates"))
     app.mount("/static", StaticFiles(directory=str(_BASE_DIR / "static")), name="static")
 
+    # Ensure data directory exists
+    Path(data_dir).mkdir(parents=True, exist_ok=True)
+
     # Store config on app.state for access in route handlers
     app.state.data_dir = data_dir
     app.state.db_path = db_path

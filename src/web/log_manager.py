@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +25,7 @@ def save_uploaded_file(
     first_line = text.split("\n", 1)[0].strip()
     fmt = _detect_format(first_line)
 
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
     out_name = f"uploaded_{ts}.csv"
     out_path = data_dir / out_name
 
@@ -52,7 +51,7 @@ def list_log_files(data_dir: Path) -> list[dict[str, str | int]]:
             "mtime": st.st_mtime,
         })
     files.sort(key=lambda f: f["mtime"], reverse=True)
-    return files
+    return [{"name": f["name"], "size": f["size"]} for f in files]
 
 
 def _detect_format(first_line: str) -> str:
@@ -119,7 +118,7 @@ def save_api_logs(
     if not rows:
         raise ValueError("沒有資料可儲存")
 
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
     out_name = f"opnsense_{ts}.csv"
     out_path = data_dir / out_name
 
