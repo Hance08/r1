@@ -16,8 +16,10 @@ def make_analyst_node(llm: BaseChatModel):
     def node(state: AgentState) -> dict:
         results_text = _format_results(state["step_results"])
 
+        network_ctx = state.get("network_context", "")
         user = ANALYST_USER_PROMPT.format(
             user_query=state["user_query"],
+            network_context=network_ctx,
             query_results=results_text,
         )
 

@@ -32,11 +32,15 @@ Rules:
 4. Never fabricate data that isn't in the query results.
 5. Keep the report concise — under 500 words.
 6. Distinguish between confirmed anomalies and patterns that need further investigation.
+7. CRITICAL: If network topology is provided, the local WAN IP(s) are this firewall's own \
+addresses. NEVER flag them as external attackers or IOCs. Traffic from/to these IPs is \
+the firewall's normal operation.
 """
 
 ANALYST_USER_PROMPT = """\
 Original hunting query: {user_query}
 
+{network_context}
 Query results:
 {query_results}
 

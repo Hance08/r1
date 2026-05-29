@@ -44,6 +44,10 @@ def main():
 
     llm = ChatAnthropic(model=args.model, api_key=api_key, max_tokens=4096)
 
+    from src.agent.network_context import detect_network_context
+
+    network_ctx = detect_network_context(args.data_dir)
+
     graph = build_graph(
         planner_llm=llm,
         sql_llm=llm,
@@ -56,11 +60,14 @@ def main():
     print(f"Analyzing: {args.query}")
     print(f"Data directory: {args.data_dir}")
     print(f"Execution mode: {mode}")
+    if network_ctx:
+        print(f"Network context: auto-detected")
     print("-" * 60)
 
     initial_state = {
         "user_query": args.query,
         "schema_context": "",
+        "network_context": network_ctx,
         "steps": [],
         "current_step_index": 0,
         "current_sql": "",

@@ -42,11 +42,12 @@ def cancel_run(run_id: str) -> bool:
     return True
 
 
-def _make_initial_state(query: str) -> dict:
+def _make_initial_state(query: str, network_context: str = "") -> dict:
     """Create the initial LangGraph state for a query."""
     return {
         "user_query": query,
         "schema_context": "",
+        "network_context": network_context,
         "steps": [],
         "current_step_index": 0,
         "current_sql": "",
@@ -125,6 +126,10 @@ async def _event_generator(run_id: str, request: Request) -> AsyncGenerator[str,
 
     selected_files = _run_selected_files.pop(run_id, None)
 
+    # Auto-detect network topology for LLM context
+    from src.agent.network_context import detect_network_context
+    network_ctx = detect_network_context(app_state.data_dir, selected_files)
+
     graph = build_graph(
         planner_llm=planner_llm,
         sql_llm=sql_llm,
@@ -134,7 +139,7 @@ async def _event_generator(run_id: str, request: Request) -> AsyncGenerator[str,
         selected_files=selected_files,
     )
 
-    initial_state = _make_initial_state(query)
+    initial_state = _make_initial_state(query, network_context=network_ctx)
     templates = app_state.templates
     queue: asyncio.Queue = asyncio.Queue()
     loop = asyncio.get_event_loop()

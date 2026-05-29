@@ -21,6 +21,7 @@ class StepResult(TypedDict):
 class AgentState(TypedDict):
     user_query: str
     schema_context: str
+    network_context: str
     steps: list[QueryStep]
     current_step_index: int
     current_sql: str
