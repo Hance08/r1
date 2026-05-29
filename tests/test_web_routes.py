@@ -112,3 +112,14 @@ class TestAnalyzeCaching:
         response = client.post("/analyze", data={"query": "brand new query"})
         assert response.status_code == 200
         assert "sse-connect" in response.text
+
+
+class TestCancelRoute:
+    def test_cancel_returns_notice(self, client):
+        response = client.post("/cancel/some-run-id")
+        assert response.status_code == 200
+        assert "已取消" in response.text
+
+    def test_cancel_nonexistent_run_still_200(self, client):
+        response = client.post("/cancel/nonexistent")
+        assert response.status_code == 200

@@ -21,6 +21,18 @@ from src.web.sse_format import format_sse
 
 router = APIRouter()
 
+# Cancel registry: run_id -> threading.Event
+_cancel_events: dict[str, threading.Event] = {}
+
+
+def cancel_run(run_id: str) -> bool:
+    """Signal a running query to stop. Returns True if the run was found."""
+    event = _cancel_events.get(run_id)
+    if event is None:
+        return False
+    event.set()
+    return True
+
 
 def _make_initial_state(query: str) -> dict:
     """Create the initial LangGraph state for a query."""
@@ -118,9 +130,15 @@ async def _event_generator(run_id: str, request: Request) -> AsyncGenerator[str,
 
     step_statuses: list[dict] = []
 
+    cancel_event = threading.Event()
+    _cancel_events[run_id] = cancel_event
+
     def run_and_enqueue():
         try:
             for chunk in graph.stream(initial_state, stream_mode="updates"):
+                if cancel_event.is_set():
+                    loop.call_soon_threadsafe(queue.put_nowait, ("cancelled", ""))
+                    return
                 loop.call_soon_threadsafe(queue.put_nowait, chunk)
             loop.call_soon_threadsafe(queue.put_nowait, None)
         except Exception as e:
@@ -133,88 +151,95 @@ async def _event_generator(run_id: str, request: Request) -> AsyncGenerator[str,
     final_status = "success"
     final_results = []
 
-    while True:
-        item = await queue.get()
+    try:
+        while True:
+            item = await queue.get()
 
-        if item is None:
-            break
+            if item is None:
+                break
 
-        if isinstance(item, tuple) and item[0] == "error":
-            error_html = _render_error(templates, item[1])
-            yield format_sse("error", error_html)
-            final_status = "failed"
-            break
+            if isinstance(item, tuple) and item[0] == "error":
+                error_html = _render_error(templates, item[1])
+                yield format_sse("error", error_html)
+                final_status = "failed"
+                break
 
-        # item is a dict like {"node_name": state_update}
-        node_name, update = next(iter(item.items()))
+            if isinstance(item, tuple) and item[0] == "cancelled":
+                final_status = "cancelled"
+                break
 
-        if node_name == "planner":
-            steps = update.get("steps", [])
-            step_statuses = [
-                {
-                    "step": s["step"],
-                    "description": s["description"],
-                    "status": "pending",
-                    "row_count": 0,
-                    "error": "",
-                    "retry_count": 0,
-                }
-                for s in steps
-            ]
-            html = _render_step_list(templates, step_statuses)
-            yield format_sse("steps", html)
+            # item is a dict like {"node_name": state_update}
+            node_name, update = next(iter(item.items()))
 
-        elif node_name == "sql_generator":
-            current_idx = _find_current_step_index(step_statuses)
-            if current_idx is not None and current_idx < len(step_statuses):
-                step_statuses[current_idx]["status"] = "running"
+            if node_name == "planner":
+                steps = update.get("steps", [])
+                step_statuses = [
+                    {
+                        "step": s["step"],
+                        "description": s["description"],
+                        "status": "pending",
+                        "row_count": 0,
+                        "error": "",
+                        "retry_count": 0,
+                    }
+                    for s in steps
+                ]
                 html = _render_step_list(templates, step_statuses)
                 yield format_sse("steps", html)
 
-        elif node_name == "executor":
-            results = update.get("step_results", [])
-            if results:
-                final_results = results
-                last = results[-1]
-                idx = last["step"] - 1
-                if idx < len(step_statuses):
-                    if last["success"]:
-                        step_statuses[idx]["status"] = "success"
-                        step_statuses[idx]["row_count"] = len(last["data"] or [])
-                    else:
-                        step_statuses[idx]["status"] = "error"
-                        step_statuses[idx]["error"] = last.get("error", "")
+            elif node_name == "sql_generator":
+                current_idx = _find_current_step_index(step_statuses)
+                if current_idx is not None and current_idx < len(step_statuses):
+                    step_statuses[current_idx]["status"] = "running"
                     html = _render_step_list(templates, step_statuses)
                     yield format_sse("steps", html)
 
-        elif node_name == "error_handler":
-            retry_count = update.get("retry_count", 0)
-            current_idx = _find_current_step_index(step_statuses, look_for="error")
-            if current_idx is not None and current_idx < len(step_statuses):
-                step_statuses[current_idx]["status"] = "retrying"
-                step_statuses[current_idx]["retry_count"] = retry_count
-                html = _render_step_list(templates, step_statuses)
-                yield format_sse("steps", html)
+            elif node_name == "executor":
+                results = update.get("step_results", [])
+                if results:
+                    final_results = results
+                    last = results[-1]
+                    idx = last["step"] - 1
+                    if idx < len(step_statuses):
+                        if last["success"]:
+                            step_statuses[idx]["status"] = "success"
+                            step_statuses[idx]["row_count"] = len(last["data"] or [])
+                        else:
+                            step_statuses[idx]["status"] = "error"
+                            step_statuses[idx]["error"] = last.get("error", "")
+                        html = _render_step_list(templates, step_statuses)
+                        yield format_sse("steps", html)
 
-        elif node_name == "step_router":
-            pass  # internal bookkeeping, no SSE event
+            elif node_name == "error_handler":
+                retry_count = update.get("retry_count", 0)
+                current_idx = _find_current_step_index(step_statuses, look_for="error")
+                if current_idx is not None and current_idx < len(step_statuses):
+                    step_statuses[current_idx]["status"] = "retrying"
+                    step_statuses[current_idx]["retry_count"] = retry_count
+                    html = _render_step_list(templates, step_statuses)
+                    yield format_sse("steps", html)
 
-        elif node_name == "analyst":
-            report_md = update.get("report", "")
-            final_report = markdown.markdown(report_md)
-            html = _render_report(templates, final_report)
-            yield format_sse("report", html)
+            elif node_name == "step_router":
+                pass  # internal bookkeeping, no SSE event
 
-    # Save final results to SQLite
-    steps_json = json.dumps(
-        [{"step": s["step"], "description": s["description"], "status": s["status"],
-          "row_count": s["row_count"]}
-         for s in step_statuses]
-    )
-    results_json = json.dumps(final_results, default=str)
-    finish_run(db_path, run_id, final_status, steps_json, results_json, final_report)
+            elif node_name == "analyst":
+                report_md = update.get("report", "")
+                final_report = markdown.markdown(report_md)
+                html = _render_report(templates, final_report)
+                yield format_sse("report", html)
 
-    yield format_sse("complete", "")
+        # Save final results to SQLite
+        steps_json = json.dumps(
+            [{"step": s["step"], "description": s["description"], "status": s["status"],
+              "row_count": s["row_count"]}
+             for s in step_statuses]
+        )
+        results_json = json.dumps(final_results, default=str)
+        finish_run(db_path, run_id, final_status, steps_json, results_json, final_report)
+
+        yield format_sse("complete", "")
+    finally:
+        _cancel_events.pop(run_id, None)
 
 
 def _find_current_step_index(step_statuses: list[dict], look_for: str = "pending") -> int | None:

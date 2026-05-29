@@ -4,5 +4,8 @@
   </div>
   <div id="report-area" sse-swap="report" hx-swap="innerHTML"></div>
   <div id="error-area" sse-swap="error" hx-swap="innerHTML"></div>
-  <div sse-swap="complete" hx-swap="none"></div>
+  <div id="cancel-area">
+    <button class="cancel-btn" hx-post="/cancel/{{ run_id }}" hx-target="#cancel-area" hx-swap="innerHTML">⏹ 取消</button>
+  </div>
+  <div sse-swap="complete" hx-swap="none" hx-on::after-settle="document.getElementById('cancel-area')?.remove()"></div>
 </div>

@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 
 from src.web.history import create_run, find_cached_run, get_run, list_runs
 from src.web.template_library import TEMPLATES
+from src.web.sse import cancel_run
 
 router = APIRouter()
 
@@ -69,3 +70,10 @@ async def history_detail(request: Request, run_id: str):
         "partials/history_detail.html",
         {"run": run, "steps": steps},
     )
+
+
+@router.post("/cancel/{run_id}", response_class=HTMLResponse)
+async def cancel(request: Request, run_id: str):
+    """Cancel a running analysis."""
+    cancel_run(run_id)
+    return HTMLResponse('<p class="cancel-notice">⏹ 查詢已取消</p>')
