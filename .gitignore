@@ -7,3 +7,4 @@ build/
 *.db
 data/logs/
 .venv/
+.superpowers/
