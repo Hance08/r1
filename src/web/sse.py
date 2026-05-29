@@ -15,6 +15,7 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel
 
 from src.agent.graph import build_graph
+from src.web.errors import classify_error
 from src.web.history import get_run, finish_run
 from src.web.sse_format import format_sse
 
@@ -66,6 +67,13 @@ def _render_report(templates, report_html: str) -> str:
     """Render the report partial as an HTML string."""
     template = templates.env.get_template("partials/report.html")
     return template.render(report_html=report_html)
+
+
+def _render_error(templates, error_str: str) -> str:
+    """Render the error banner partial as an HTML string."""
+    info = classify_error(error_str)
+    template = templates.env.get_template("partials/error_banner.html")
+    return template.render(title=info["title"], message=info["message"])
 
 
 @router.get("/stream/{run_id}")
@@ -132,6 +140,8 @@ async def _event_generator(run_id: str, request: Request) -> AsyncGenerator[str,
             break
 
         if isinstance(item, tuple) and item[0] == "error":
+            error_html = _render_error(templates, item[1])
+            yield format_sse("error", error_html)
             final_status = "failed"
             break
 

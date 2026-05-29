@@ -189,6 +189,35 @@
   color: #60a5fa;
 }
 
+/* Error banner */
+.error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 1rem 1.2rem;
+  margin-bottom: 1rem;
+  border-radius: 8px;
+  border-left: 4px solid #f87171;
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.error-banner-icon {
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.error-banner-content strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: #fca5a5;
+}
+
+.error-banner-content p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--pico-muted-color);
+}
+
 /* Responsive: collapse sidebar on small screens */
 @media (max-width: 768px) {
   .dashboard {
