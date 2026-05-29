@@ -1,0 +1,84 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.web.app import create_app
+from src.web.history import init_db, create_run, finish_run
+
+
+@pytest.fixture
+def app(tmp_path):
+    db_path = str(tmp_path / "test.db")
+    data_dir = str(tmp_path / "logs")
+    (tmp_path / "logs").mkdir()
+    return create_app(data_dir=data_dir, db_path=db_path, use_docker=False)
+
+
+@pytest.fixture
+def client(app):
+    return TestClient(app)
+
+
+class TestGetIndex:
+    def test_returns_200(self, client):
+        response = client.get("/")
+        assert response.status_code == 200
+
+    def test_contains_query_form(self, client):
+        response = client.get("/")
+        assert 'name="query"' in response.text
+        assert "hx-post" in response.text
+
+    def test_shows_history_runs(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        create_run(db_path, "run-abc", "find blocked IPs")
+        finish_run(db_path, "run-abc", "success", "[]", "[]", "<p>Report</p>")
+
+        client = TestClient(app)
+        response = client.get("/")
+        assert "find blocked IPs" in response.text
+
+
+class TestPostAnalyze:
+    def test_returns_sse_connect_partial(self, client):
+        response = client.post("/analyze", data={"query": "find port scans"})
+        assert response.status_code == 200
+        assert "sse-connect" in response.text
+        assert "/stream/" in response.text
+
+    def test_rejects_empty_query(self, client):
+        response = client.post("/analyze", data={"query": ""})
+        assert response.status_code == 422 or "required" in response.text.lower() or response.status_code == 400
+
+    def test_creates_run_in_db(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        client = TestClient(app)
+        client.post("/analyze", data={"query": "test query"})
+
+        from src.web.history import list_runs
+        runs = list_runs(db_path)
+        assert len(runs) == 1
+        assert runs[0]["query"] == "test query"
+        assert runs[0]["status"] == "running"
+
+
+class TestGetHistory:
+    def test_returns_run_report(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        create_run(db_path, "run-xyz", "test history")
+        finish_run(
+            db_path, "run-xyz", "success",
+            json.dumps([{"step": 1, "description": "step one", "status": "success", "row_count": 5}]),
+            "[]",
+            "<h2>Test Report</h2>",
+        )
+
+        client = TestClient(app)
+        response = client.get("/history/run-xyz")
+        assert response.status_code == 200
+        assert "Test Report" in response.text
+
+    def test_returns_404_for_missing_run(self, client):
+        response = client.get("/history/nonexistent")
+        assert response.status_code == 404

@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import json
+import uuid
+
+from fastapi import APIRouter, Request, Form, HTTPException
+from fastapi.responses import HTMLResponse
+
+from src.web.history import create_run, get_run, list_runs
+
+router = APIRouter()
+
+
+@router.get("/", response_class=HTMLResponse)
+async def index(request: Request):
+    """Render the dashboard page with query form and history sidebar."""
+    db_path = request.app.state.db_path
+    runs = list_runs(db_path)
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "index.html",
+        {"runs": runs},
+    )
+
+
+@router.post("/analyze", response_class=HTMLResponse)
+async def analyze(request: Request, query: str = Form(...)):
+    """Create a new analysis run and return SSE connection partial."""
+    query = query.strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="Query cannot be empty")
+
+    db_path = request.app.state.db_path
+    run_id = str(uuid.uuid4())
+    create_run(db_path, run_id, query)
+
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "partials/stream_connect.html",
+        {"run_id": run_id},
+    )
+
+
+@router.get("/history/{run_id}", response_class=HTMLResponse)
+async def history_detail(request: Request, run_id: str):
+    """Return the report and step results for a past run."""
+    db_path = request.app.state.db_path
+    run = get_run(db_path, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+    steps = json.loads(run["steps_json"]) if run["steps_json"] else []
+
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "partials/history_detail.html",
+        {"run": run, "steps": steps},
+    )
