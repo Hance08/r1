@@ -39,4 +39,7 @@ def create_app(
     from src.web.routes import router as page_router
     app.include_router(page_router)
 
+    from src.web.sse import router as sse_router
+    app.include_router(sse_router)
+
     return app
