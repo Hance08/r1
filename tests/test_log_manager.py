@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.web.log_manager import save_uploaded_file, list_log_files
+from src.web.log_manager import save_uploaded_file, list_log_files, save_api_logs
 from src.preprocessing.parse_opnsense import CSV_HEADER
 
 
@@ -90,3 +90,65 @@ class TestListLogFiles:
         (data_dir / "new.csv").write_text("a\n1\n")
         result = list_log_files(data_dir)
         assert result[0]["name"] == "new.csv"
+
+
+SAMPLE_API_ROW = {
+    "__timestamp__": "2024-01-05T12:00:01",
+    "action": "block",
+    "interface": "igb0",
+    "dir": "in",
+    "ipversion": "4",
+    "proto": "tcp",
+    "src": "192.168.1.100",
+    "dst": "10.0.0.1",
+    "srcport": "54321",
+    "dstport": "443",
+    "tcpflags": "S",
+    "length": "60",
+    "ttl": "64",
+    "rid": "6",
+    "label": "Default deny",
+}
+
+
+class TestSaveApiLogs:
+    def test_saves_rows_as_csv(self, data_dir):
+        result = save_api_logs(data_dir, [SAMPLE_API_ROW])
+        assert result["rows"] == 1
+        assert (data_dir / result["filename"]).exists()
+
+    def test_csv_has_correct_header(self, data_dir):
+        result = save_api_logs(data_dir, [SAMPLE_API_ROW])
+        out_path = data_dir / result["filename"]
+        with open(out_path) as f:
+            reader = csv.reader(f)
+            header = next(reader)
+        assert header == CSV_HEADER
+
+    def test_field_mapping(self, data_dir):
+        result = save_api_logs(data_dir, [SAMPLE_API_ROW])
+        out_path = data_dir / result["filename"]
+        with open(out_path) as f:
+            reader = csv.DictReader(f)
+            row = next(reader)
+        assert row["timestamp"] == "2024-01-05T12:00:01"
+        assert row["src_ip"] == "192.168.1.100"
+        assert row["dst_ip"] == "10.0.0.1"
+        assert row["action"] == "block"
+        assert row["protocol"] == "tcp"
+        assert row["src_port"] == "54321"
+        assert row["dst_port"] == "443"
+
+    def test_empty_rows_raises(self, data_dir):
+        with pytest.raises(ValueError, match="沒有資料"):
+            save_api_logs(data_dir, [])
+
+    def test_missing_fields_default_to_empty(self, data_dir):
+        minimal_row = {"__timestamp__": "2024-01-05T12:00:01", "action": "pass"}
+        result = save_api_logs(data_dir, [minimal_row])
+        out_path = data_dir / result["filename"]
+        with open(out_path) as f:
+            reader = csv.DictReader(f)
+            row = next(reader)
+        assert row["src_ip"] == ""
+        assert row["seq"] == ""

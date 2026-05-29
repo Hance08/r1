@@ -86,3 +86,60 @@ def _save_csv(text: str, out_path: Path) -> int:
     lines = text.strip().split("\n")
     out_path.write_text(text.strip() + "\n")
     return max(len(lines) - 1, 0)  # subtract header row
+
+
+# Field mapping: OPNsense API field name → CSV column name
+_API_FIELD_MAP: dict[str, str] = {
+    "__timestamp__": "timestamp",
+    "action": "action",
+    "interface": "interface",
+    "dir": "direction",
+    "ipversion": "ip_version",
+    "proto": "protocol",
+    "src": "src_ip",
+    "dst": "dst_ip",
+    "srcport": "src_port",
+    "dstport": "dst_port",
+    "tcpflags": "tcp_flags",
+    "length": "packet_length",
+    "ttl": "ttl",
+    "rid": "rulenr",
+    "label": "label",
+}
+
+
+def save_api_logs(
+    data_dir: Path, rows: list[dict]
+) -> dict[str, str | int]:
+    """Convert OPNsense API response rows to CSV and save.
+
+    Returns dict with keys: filename, rows.
+    Raises ValueError if rows is empty.
+    """
+    if not rows:
+        raise ValueError("沒有資料可儲存")
+
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    out_name = f"opnsense_{ts}.csv"
+    out_path = data_dir / out_name
+
+    with open(out_path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_HEADER)
+        writer.writeheader()
+        for api_row in rows:
+            csv_row = _map_api_row(api_row)
+            writer.writerow(csv_row)
+
+    return {"filename": out_name, "rows": len(rows)}
+
+
+def _map_api_row(api_row: dict) -> dict[str, str]:
+    """Map a single OPNsense API row to CSV schema."""
+    csv_row: dict[str, str] = {}
+    for api_field, csv_col in _API_FIELD_MAP.items():
+        csv_row[csv_col] = str(api_row.get(api_field, "") or "")
+    # Fill remaining CSV columns with empty strings
+    for col in CSV_HEADER:
+        if col not in csv_row:
+            csv_row[col] = ""
+    return csv_row
