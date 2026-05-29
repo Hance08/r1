@@ -19,7 +19,7 @@
     </div>
   </aside>
   <main class="main-content">
-    <form hx-post="/analyze" hx-target="#results" hx-swap="innerHTML">
+    <form id="analyze-form" hx-post="/analyze" hx-target="#results" hx-swap="innerHTML">
       <div class="query-row">
         <select class="template-select" onchange="if(this.value) { var ta = document.querySelector('.query-row textarea[name=query]'); ta.value = this.value; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; } this.selectedIndex = 0;">
           <option value="">查詢模板...</option>

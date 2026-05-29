@@ -23,6 +23,7 @@ def build_graph(
     max_rows: int = 500,
     use_docker: bool = True,
     docker_image: str = "threat-hunter-sandbox",
+    selected_files: list[str] | None = None,
 ):
     graph = StateGraph(AgentState)
 
@@ -35,7 +36,9 @@ def build_graph(
             data_dir, max_rows=max_rows, image=docker_image,
         ))
     else:
-        graph.add_node("executor", make_executor_node(data_dir, max_rows=max_rows))
+        graph.add_node("executor", make_executor_node(
+            data_dir, max_rows=max_rows, selected_files=selected_files,
+        ))
 
     graph.add_node("error_handler", error_handler_node)
     graph.add_node("step_router", step_router_node)

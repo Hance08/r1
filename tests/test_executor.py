@@ -121,3 +121,48 @@ class TestExecutorNode:
 
         assert result["step_results"][0]["success"] is True
         assert len(result["step_results"][0]["data"]) <= 1
+
+    def test_selected_files_limits_data(self, tmp_path):
+        """Only selected files should be loaded into firewall_logs."""
+        csv_a = tmp_path / "a.csv"
+        csv_b = tmp_path / "b.csv"
+        _write_sample_csv(csv_a)  # 2 rows with src_ip=192.168.1.100
+        # Write a different CSV with a different src_ip
+        with open(csv_b, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(_make_state()["steps"][0].keys()))
+            # Reuse the helper structure but write a minimal CSV
+            f.seek(0)
+        import shutil
+        shutil.copy(csv_a, csv_b)
+        # Patch csv_b to have different src_ip
+        text = csv_b.read_text().replace("192.168.1.100", "10.10.10.10")
+        csv_b.write_text(text)
+
+        # Only select file a.csv
+        node = make_executor_node(str(tmp_path), selected_files=["a.csv"])
+        state = _make_state(current_sql="SELECT DISTINCT src_ip FROM firewall_logs")
+        result = node(state)
+
+        assert result["step_results"][0]["success"] is True
+        src_ips = [r["src_ip"] for r in result["step_results"][0]["data"]]
+        assert "192.168.1.100" in src_ips
+        assert "10.10.10.10" not in src_ips
+
+    def test_no_selected_files_uses_all(self, tmp_path):
+        """When selected_files is None, all CSV files are used."""
+        csv_a = tmp_path / "a.csv"
+        csv_b = tmp_path / "b.csv"
+        _write_sample_csv(csv_a)
+        import shutil
+        shutil.copy(csv_a, csv_b)
+        text = csv_b.read_text().replace("192.168.1.100", "10.10.10.10")
+        csv_b.write_text(text)
+
+        node = make_executor_node(str(tmp_path), selected_files=None)
+        state = _make_state(current_sql="SELECT DISTINCT src_ip FROM firewall_logs ORDER BY src_ip")
+        result = node(state)
+
+        assert result["step_results"][0]["success"] is True
+        src_ips = {r["src_ip"] for r in result["step_results"][0]["data"]}
+        assert "192.168.1.100" in src_ips
+        assert "10.10.10.10" in src_ips

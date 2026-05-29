@@ -8,7 +8,25 @@ from src.agent.state import AgentState, StepResult
 ROW_LIMIT = 500
 
 
-def make_executor_node(data_dir: str, max_rows: int = ROW_LIMIT):
+def _build_csv_source(data_dir: str, selected_files: list[str] | None) -> str:
+    """Build the DuckDB read_csv_auto source expression.
+
+    If selected_files is provided, use an explicit file list.
+    Otherwise, use the glob pattern for all CSV files.
+    """
+    if selected_files:
+        paths = [f"'{data_dir}/{f}'" for f in selected_files]
+        return f"[{', '.join(paths)}]"
+    return f"'{data_dir}/*.csv'"
+
+
+def make_executor_node(
+    data_dir: str,
+    max_rows: int = ROW_LIMIT,
+    selected_files: list[str] | None = None,
+):
+    csv_source = _build_csv_source(data_dir, selected_files)
+
     def node(state: AgentState) -> dict:
         sql = state["current_sql"]
         step_index = state["current_step_index"]
@@ -18,7 +36,7 @@ def make_executor_node(data_dir: str, max_rows: int = ROW_LIMIT):
             conn = duckdb.connect(":memory:")
             conn.execute(f"""
                 CREATE TABLE firewall_logs AS
-                SELECT * FROM read_csv_auto('{data_dir}/*.csv', header=true)
+                SELECT * FROM read_csv_auto({csv_source}, header=true)
             """)
 
             result = conn.execute(sql)

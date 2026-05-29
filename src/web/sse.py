@@ -24,6 +24,14 @@ router = APIRouter()
 # Cancel registry: run_id -> threading.Event
 _cancel_events: dict[str, threading.Event] = {}
 
+# Selected files registry: run_id -> list of filenames
+_run_selected_files: dict[str, list[str]] = {}
+
+
+def set_run_selected_files(run_id: str, files: list[str]) -> None:
+    """Store selected file names for a run."""
+    _run_selected_files[run_id] = files
+
 
 def cancel_run(run_id: str) -> bool:
     """Signal a running query to stop. Returns True if the run was found."""
@@ -115,12 +123,15 @@ async def _event_generator(run_id: str, request: Request) -> AsyncGenerator[str,
 
     planner_llm, sql_llm, analyst_llm = _get_llms(app_state)
 
+    selected_files = _run_selected_files.pop(run_id, None)
+
     graph = build_graph(
         planner_llm=planner_llm,
         sql_llm=sql_llm,
         analyst_llm=analyst_llm,
         data_dir=app_state.data_dir,
         use_docker=app_state.use_docker,
+        selected_files=selected_files,
     )
 
     initial_state = _make_initial_state(query)

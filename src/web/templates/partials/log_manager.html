@@ -26,7 +26,11 @@
 <ul class="file-list">
   {% for f in log_files %}
   <li>
-    <span class="file-name">{{ f.name }}</span>
+    <label class="file-check-label">
+      <input type="checkbox" name="selected_files" value="{{ f.name }}"
+             form="analyze-form" checked class="file-check">
+      <span class="file-name">{{ f.name }}</span>
+    </label>
     <span class="file-size">{{ "%.1f"|format(f.size / 1024) }} KB</span>
   </li>
   {% endfor %}

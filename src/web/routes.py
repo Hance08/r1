@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse
 
 from src.web.history import create_run, delete_run, find_cached_run, get_run, list_runs, purge_runs
 from src.web.template_library import TEMPLATES
-from src.web.sse import cancel_run
+from src.web.sse import cancel_run, set_run_selected_files
 
 router = APIRouter()
 
@@ -39,11 +39,15 @@ async def index(request: Request):
 
 
 @router.post("/analyze", response_class=HTMLResponse)
-async def analyze(request: Request, query: str = Form(...)):
+async def analyze(request: Request):
     """Create a new analysis run and return SSE connection partial, or cached result."""
-    query = query.strip()
+    form = await request.form()
+    query = (form.get("query") or "").strip()
     if not query:
         raise HTTPException(status_code=400, detail="Query cannot be empty")
+
+    # Collect selected files (checkboxes with form="analyze-form")
+    selected_files = form.getlist("selected_files")
 
     db_path = request.app.state.db_path
 
@@ -60,6 +64,10 @@ async def analyze(request: Request, query: str = Form(...)):
 
     run_id = str(uuid.uuid4())
     create_run(db_path, run_id, query)
+
+    # Store selected files for the SSE endpoint to use
+    if selected_files:
+        set_run_selected_files(run_id, list(selected_files))
 
     return request.app.state.templates.TemplateResponse(
         request,
