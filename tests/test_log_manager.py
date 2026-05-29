@@ -152,3 +152,25 @@ class TestSaveApiLogs:
             row = next(reader)
         assert row["src_ip"] == ""
         assert row["seq"] == ""
+
+
+class TestIntegration:
+    def test_uploaded_file_appears_in_list(self, data_dir):
+        content = SAMPLE_SYSLOG.encode("utf-8")
+        result = save_uploaded_file(data_dir, "firewall.log", content)
+        files = list_log_files(data_dir)
+        assert any(f["name"] == result["filename"] for f in files)
+
+    def test_api_saved_file_appears_in_list(self, data_dir):
+        result = save_api_logs(data_dir, [SAMPLE_API_ROW])
+        files = list_log_files(data_dir)
+        assert any(f["name"] == result["filename"] for f in files)
+
+    def test_multiple_uploads_all_listed(self, data_dir):
+        import time
+        for i in range(3):
+            content = SAMPLE_SYSLOG.encode("utf-8")
+            save_uploaded_file(data_dir, f"fw{i}.log", content)
+            time.sleep(1.1)  # ensure different timestamps
+        files = list_log_files(data_dir)
+        assert len(files) == 3
