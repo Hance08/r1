@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import pytest
+
+from src.web.log_manager import save_uploaded_file, list_log_files
+from src.preprocessing.parse_opnsense import CSV_HEADER
+
+
+@pytest.fixture
+def data_dir(tmp_path):
+    d = tmp_path / "logs"
+    d.mkdir()
+    return d
+
+
+SAMPLE_SYSLOG = (
+    "Jan  5 12:00:01 fw filterlog[1234]: "
+    "6,,,1000000103,igb0,match,block,in,4,0x0,,64,12345,0,DF,6,tcp,60,"
+    "192.168.1.100,10.0.0.1,54321,443,0,S,12345,,65535,,\n"
+)
+
+
+SAMPLE_CSV_CONTENT = (
+    ",".join(CSV_HEADER) + "\n"
+    "2024-01-05T12:00:01,fw,6,,,,igb0,match,block,in,4,0x0,64,60,tcp,"
+    "192.168.1.100,10.0.0.1,54321,443,S,,,,,\n"
+)
+
+
+class TestSaveUploadedFile:
+    def test_syslog_format_detected_and_converted(self, data_dir):
+        content = SAMPLE_SYSLOG.encode("utf-8")
+        result = save_uploaded_file(data_dir, "firewall.log", content)
+        assert result["format"] == "syslog"
+        assert result["rows"] >= 1
+        assert (data_dir / result["filename"]).exists()
+
+    def test_csv_format_detected_and_copied(self, data_dir):
+        content = SAMPLE_CSV_CONTENT.encode("utf-8")
+        result = save_uploaded_file(data_dir, "firewall.csv", content)
+        assert result["format"] == "csv"
+        assert result["rows"] >= 1
+        assert (data_dir / result["filename"]).exists()
+
+    def test_csv_output_has_correct_header(self, data_dir):
+        content = SAMPLE_SYSLOG.encode("utf-8")
+        result = save_uploaded_file(data_dir, "firewall.log", content)
+        out_path = data_dir / result["filename"]
+        with open(out_path) as f:
+            reader = csv.reader(f)
+            header = next(reader)
+        assert header == CSV_HEADER
+
+    def test_unknown_format_raises_error(self, data_dir):
+        content = b"this is not a valid log format\nrandom text\n"
+        with pytest.raises(ValueError, match="無法辨識"):
+            save_uploaded_file(data_dir, "garbage.txt", content)
+
+    def test_empty_file_raises_error(self, data_dir):
+        with pytest.raises(ValueError, match="檔案為空"):
+            save_uploaded_file(data_dir, "empty.log", b"")
+
+
+class TestListLogFiles:
+    def test_empty_dir(self, data_dir):
+        assert list_log_files(data_dir) == []
+
+    def test_lists_csv_files_with_size(self, data_dir):
+        f = data_dir / "test.csv"
+        f.write_text("a,b,c\n1,2,3\n")
+        result = list_log_files(data_dir)
+        assert len(result) == 1
+        assert result[0]["name"] == "test.csv"
+        assert result[0]["size"] > 0
+
+    def test_ignores_non_csv_files(self, data_dir):
+        (data_dir / "notes.txt").write_text("hello")
+        (data_dir / "data.csv").write_text("a,b\n1,2\n")
+        result = list_log_files(data_dir)
+        assert len(result) == 1
+        assert result[0]["name"] == "data.csv"
+
+    def test_sorted_newest_first(self, data_dir):
+        import time
+        (data_dir / "old.csv").write_text("a\n1\n")
+        time.sleep(0.05)
+        (data_dir / "new.csv").write_text("a\n1\n")
+        result = list_log_files(data_dir)
+        assert result[0]["name"] == "new.csv"
