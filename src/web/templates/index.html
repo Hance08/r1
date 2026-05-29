@@ -24,6 +24,12 @@
   <main class="main-content">
     <form hx-post="/analyze" hx-target="#results" hx-swap="innerHTML">
       <div class="query-row">
+        <select class="template-select" onchange="if(this.value) document.querySelector('.query-row input[name=query]').value = this.value; this.selectedIndex = 0;">
+          <option value="">查詢模板...</option>
+          {% for t in query_templates %}
+          <option value="{{ t.query }}">{{ t.name }}</option>
+          {% endfor %}
+        </select>
         <input type="text" name="query" placeholder="輸入威脅獵捕查詢..." required autofocus>
         <button type="submit">分析</button>
       </div>

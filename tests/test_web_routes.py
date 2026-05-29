@@ -30,6 +30,11 @@ class TestGetIndex:
         assert 'name="query"' in response.text
         assert "hx-post" in response.text
 
+    def test_contains_template_dropdown(self, client):
+        response = client.get("/")
+        assert "template-select" in response.text
+        assert "Port Scan" in response.text
+
     def test_shows_history_runs(self, app, tmp_path):
         db_path = str(tmp_path / "test.db")
         create_run(db_path, "run-abc", "find blocked IPs")

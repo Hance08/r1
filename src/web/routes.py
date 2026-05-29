@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from src.web.history import create_run, get_run, list_runs
+from src.web.template_library import TEMPLATES
 
 router = APIRouter()
 
@@ -19,7 +20,7 @@ async def index(request: Request):
     return request.app.state.templates.TemplateResponse(
         request,
         "index.html",
-        {"runs": runs},
+        {"runs": runs, "query_templates": TEMPLATES},
     )
 
 
