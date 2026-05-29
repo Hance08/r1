@@ -16,10 +16,18 @@ Key columns and typical values:
 - hostname (VARCHAR): firewall hostname
 - icmp_type / icmp_code (INTEGER): ICMP type and code, NULL for non-ICMP
 
+IMPORTANT: Only use columns listed above. Do not reference columns that are not in this schema.
+
+OPNsense / network context:
+- Internal IP ranges: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+  Use: src_ip LIKE '10.%' OR src_ip LIKE '172.16.%' ... OR src_ip LIKE '192.168.%'
+- Common ports: 22=SSH, 53=DNS, 80=HTTP, 443=HTTPS, 3389=RDP, 25=SMTP, 8080=HTTP-alt
+
 DuckDB syntax hints:
 - Table is pre-loaded, query directly
 - Time functions: EPOCH(timestamp), DATE_TRUNC('hour', timestamp), AGE(timestamp)
 - Aggregation: COUNT(*), GROUP BY, HAVING
+- Use HAVING COUNT(*) > threshold for anomaly detection
 - Window functions: ROW_NUMBER() OVER, LAG() OVER for time-series anomaly detection
 - String matching: LIKE, ILIKE, regexp_matches(col, pattern)
 - Subqueries and CTEs (WITH) are supported
@@ -41,6 +49,7 @@ Rules:
 5. When looking for anomalies, prefer statistical approaches (COUNT, AVG, STDDEV, percentiles).
 6. For time-based analysis, use DATE_TRUNC to bucket timestamps.
 7. Always include relevant context columns (timestamp, src_ip, dst_ip, action) in output.
+8. Only reference columns listed in the schema. Do not invent column names.
 """
 
 SQL_GENERATOR_USER_PROMPT = """\
