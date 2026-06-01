@@ -3,6 +3,10 @@
   <small>{{ run.created_at[:16] | replace("T", " ") }} · {{ run.status }}</small>
   {% if cached %}
   <span class="cache-badge">📋 來自快取</span>
+  <button class="reanalyze-btn"
+          hx-post="/analyze" hx-target="#results" hx-swap="innerHTML"
+          hx-vals='{"query": "{{ run.query | e }}", "force": "1"}'
+  >🔄 重新分析</button>
   {% endif %}
 
   {% if steps %}

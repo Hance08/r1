@@ -226,6 +226,25 @@
   color: #60a5fa;
 }
 
+.reanalyze-btn {
+  display: inline-block;
+  width: auto;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  margin-left: 0.3rem;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--pico-muted-border-color);
+  color: var(--pico-muted-color);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.reanalyze-btn:hover {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+}
+
 /* Error banner */
 .error-banner {
   display: flex;

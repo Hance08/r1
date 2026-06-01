@@ -51,8 +51,9 @@ async def analyze(request: Request):
 
     db_path = request.app.state.db_path
 
-    # Check cache — return previous result if exact match exists
-    cached = find_cached_run(db_path, query)
+    # Check cache — return previous result if exact match exists (unless force re-run)
+    force = form.get("force")
+    cached = None if force else find_cached_run(db_path, query)
     if cached:
         import json
         steps = json.loads(cached["steps_json"]) if cached["steps_json"] else []

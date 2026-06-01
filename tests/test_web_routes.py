@@ -114,6 +114,22 @@ class TestAnalyzeCaching:
         assert response.status_code == 200
         assert "sse-connect" in response.text
 
+    def test_force_bypasses_cache(self, app, tmp_path):
+        db_path = str(tmp_path / "test.db")
+        create_run(db_path, "run-cached-2", "find port scans")
+        finish_run(
+            db_path, "run-cached-2", "success",
+            json.dumps([{"step": 1, "description": "scan", "status": "success", "row_count": 3}]),
+            "[]",
+            "<h2>Old Report</h2>",
+        )
+
+        client = TestClient(app)
+        response = client.post("/analyze", data={"query": "find port scans", "force": "1"})
+        assert response.status_code == 200
+        assert "sse-connect" in response.text
+        assert "來自快取" not in response.text
+
 
 class TestCancelRoute:
     def test_cancel_returns_notice(self, client):
